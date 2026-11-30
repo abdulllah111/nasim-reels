@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reel Lab: 55 talking-head effects, captions and sound accents.
+"""Reel Lab: 74 talking-head effects, captions and sound accents.
 
 One effect:    python fx.py orbit in.mp4 out.mp4 --start 3.2 --end 6
 Many effects:  python fx.py --plan plan.json in.mp4 out.mp4
@@ -2198,6 +2198,8 @@ def fx_fan_build(c, e):
 
 # ---------- Graphic and compositing effects ----------
 import logos
+import split_fx
+import motion_fx
 
 
 def head_top(e): return e.top if e.top is not None else e.med[1] - e.med[2] * 0.85
@@ -2462,6 +2464,10 @@ CAP_HIDE = {'halftone-paper', 'checklist', 'liquid-glass-graph', 'tier-list', 'm
             'glass-widgets', 'timeline', 'profile-wall', 'headline-wall', 'pastel-word', 'check-pills'}  # these own the lower screen
 
 
+split_fx.register(effect, font)
+motion_fx.register(effect, font)
+
+
 @effect('captions', 'word-by-word captions in four styles: clean (default), bold, pill or grey')
 def fx_captions(c, e):
     hide = cached(e, 'hide', lambda: [tuple(float(x) for x in h.split('-')[:2]) for h in str(e.o.get('hide', '')).split('|') if '-' in h])
@@ -2481,6 +2487,7 @@ def fx_captions(c, e):
         words, total, hgt = cached(e, ('w', j), lambda: cap_word_imgs(b, u, style))
         yc = max(yc, chin + hgt * 0.35) if e.o.get('y') is None else yc
         if c.cardbot: yc = c.cardbot + hgt * 0.42
+        if c.caption_y is not None and e.o.get('y') is None: yc = c.caption_y
         for n, (im, xo, ws) in enumerate(words):
             dt = c.t - ws + 0.06
             if dt < 0 and n: continue
@@ -2493,6 +2500,7 @@ def fx_captions(c, e):
         im = cached(e, ('p', j), lambda: cap_pill(' '.join(w['w'] for w in b).rstrip('.,;:') if style == 'pill' else ' '.join(w['w'] for w in b), u, style))
         yc = max(yc, chin + im.height * 0.5) if e.o.get('y') is None else yc
         if c.cardbot: yc = c.cardbot + im.height * 0.55
+        if c.caption_y is not None and e.o.get('y') is None: yc = c.caption_y
         sc = 0.9 + 0.1 * ease_out((c.t - bl[j][1]) / 0.09) if style == 'pill' else 1.0
         place(c, im, c.W / 2, yc, sc)
 
@@ -2572,7 +2580,8 @@ def smooth(vals, fps, tau=0.18):
     return arr
 
 
-class Ctx: pass
+class Ctx:
+    caption_y = None
 
 
 class Fx:
@@ -2665,7 +2674,7 @@ def main():
     if sm is None: sm = np.tile([aw / 2, ah * 0.33, aw * 0.15], (len(faces), 1))
     sc = W / aw
     for f in fxs:
-        if f.name in CARD_FX: f.cards = load_cards(f.o.get('images'), thumbs)
+        if f.name in CARD_FX or f.name in split_fx.CARD_EFFECTS: f.cards = load_cards(f.o.get('images'), thumbs)
         rows = sm[max(0, int(f.start * fps)):max(int(f.start * fps) + 1, min(len(sm), int(f.end * fps)))]
         f.med = tuple(float(v) * sc for v in np.median(rows if len(rows) else sm, axis=0))
         tops = []
